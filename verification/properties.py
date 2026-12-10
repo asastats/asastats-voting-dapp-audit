@@ -21,7 +21,7 @@ AMOUNT = st.one_of(
 def _create(ctx, options, abstain, quorum, num, den):
     ctx.ledger.patch_global_fields(round=10)
     contract = VotingDApp()
-    contract.create_application(UInt64(77))
+    contract.create_application(UInt64(77), UInt64(0), UInt64(1), UInt64(1))
     contract.create_session(
         *(UInt64(v) for v in (20, 30, 40, options, abstain, quorum, num, den)),
         Hash.from_bytes(bytes(32)),

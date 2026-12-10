@@ -22,7 +22,8 @@ weaker than they look:
 | [V2](findings/V2-tally-agrees.md) | **Medium** | The independent tally says "Everything agrees" about things it did not check |
 | [V3](findings/V3-review-not-binding.md) | **Medium** | The amounts can change after the review, in the transaction group that seals them |
 
-Eight more are Low or informational. **Eleven findings, all open.**
+Eight more are Low or informational. **Eleven findings**;
+their status is in [findings/](findings/).
 
 Mainnet `3807180709` is a test app whose sessions are not binding, so V1–V3 decide
 nothing today. They should be settled **before the real DAO app is deployed**. That
@@ -36,10 +37,14 @@ cd verification
 export VOTING_DAPP=/path/to/voting-dapp
 python3 verify.py          # the source: access control, compile, copies that must agree
 python3 verify-chain.py    # what is deployed, from public nodes
-./node.sh start && ./run-attacks.sh; ./node.sh stop   # 18 attacks on the compiled program
+./node.sh start && ./run-attacks.sh; ./node.sh stop   # 19 attacks on the compiled program
 ./run-properties.sh        # generated inputs against the counting rule
 python3 mutate.py          # break each rule; do the project's tests notice?
 ```
+
+The report and [RESULTS.md](verification/RESULTS.md) describe revision `aa0a4de`. The
+scripts have since moved to the code that follows it, where a fixed attack is named
+`refused`; for the audited revision, use commit `0fe5f4f` of this repository.
 
 Nothing here signs or sends on a public network. The attacks run on a throwaway
 private node in Docker. Recorded output: [RESULTS.md](verification/RESULTS.md).

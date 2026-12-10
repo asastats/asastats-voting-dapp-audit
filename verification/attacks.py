@@ -6,6 +6,7 @@ when the weakness in the finding it names is REAL: after a fix it must fail.
 
 import base64
 import os
+import re
 import sys
 
 import pytest
@@ -33,12 +34,14 @@ from dapp.network import (  # noqa: E402
     session_values,
     set_final,
 )
-from dapp.tally import decode_voted, tally_session  # noqa: E402
+from dapp.tally import RETURN_PREFIX, decode_voted, tally_session  # noqa: E402
 from dapp.tests.test_integration import (  # noqa: E402,F401
     FINAL_HASH,
     MICRO,
+    MIN_REVIEW,
     PROPOSAL_HASH,
     _account,
+    _advance_past_review,
     _advance_to,
     _parameters,
     _send,
@@ -48,6 +51,8 @@ from dapp.tests.test_integration import (  # noqa: E402,F401
 )
 
 U64 = 2**64 - 1
+# seal_final's `written_round + min_review` assert, as the node words it
+UNDER_REVIEW = r"opcodes=\+; >=; assert"
 
 
 def _balance(d):
@@ -174,6 +179,7 @@ class TestRefused:
             d.vote(seat, sid, 0)
         _advance_to(d.algod, d.admin, seal)
         set_final(d.algod, d.app_id, d.parameters, sid, {seats[0].address: 1})
+        _advance_past_review(d, sid)
         with pytest.raises(AlgodHTTPError, match="Every voter needs"):
             seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
 
@@ -207,6 +213,7 @@ class TestRefused:
         d.vote(seat, sid, 7)
         _advance_to(d.algod, d.admin, seal)
         set_final(d.algod, d.app_id, d.parameters, sid, {seat.address: 3 * MICRO})
+        _advance_past_review(d, sid)
         seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
         atc = _method(
             d, AtomicTransactionComposer(), "finalize", [sid], [session_box_name(sid)]
@@ -217,11 +224,7 @@ class TestRefused:
         finalize(d.algod, d.app_id, d.parameters, sid)
         assert session_values(d.algod, d.app_id, sid)["winner"] == 7
 
-
-class TestWeakness:
-    def test_weakness_V2_a_program_update_is_invisible_to_the_tally(
-        self, d, monkeypatch
-    ):
+    def test_refused_V2_the_tally_reports_a_program_update(self, d, monkeypatch):
         """The admin swaps the program, flips a governor's ballot, swaps it back."""
         events, real = [], network._call
 
@@ -239,6 +242,7 @@ class TestWeakness:
         monkeypatch.setattr(network, "_call", recording)
         victim = d.seat(10)
         sid, start, end, seal = d.session(length=20)
+        created = d.algod.status()["last-round"]
         _advance_to(d.algod, d.admin, start)
         d.vote(victim, sid, 0)
 
@@ -250,8 +254,10 @@ class TestWeakness:
         )
         clear = d.programs[1]
 
+        updates = []
+
         def update(program):
-            _send(
+            info = _send(
                 d.algod,
                 transaction.ApplicationUpdateTxn(
                     d.admin.address,
@@ -262,6 +268,7 @@ class TestWeakness:
                 ),
                 d.admin,
             )
+            updates.append(info["confirmed-round"])
 
         update(evil)
         name = ballot_box_name(sid, victim.address)
@@ -292,10 +299,25 @@ class TestWeakness:
         _advance_to(d.algod, d.admin, seal)
         amounts = {victim.address: 10 * MICRO}
         set_final(d.algod, d.app_id, d.parameters, sid, amounts)
+        _advance_past_review(d, sid)
         seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
         finalize(d.algod, d.app_id, d.parameters, sid)
         session = session_values(d.algod, d.app_id, sid)
         assert session["winner"] == 1, "the governor voted for option 0"
+        # as tally.app_history returns them; the private node has no indexer
+        history = [
+            {
+                "round": round_,
+                "txid": "u",
+                "on_completion": kind,
+                "args": [],
+                "logs": logs,
+            }
+            for round_, kind, logs in [
+                (created, "noop", [RETURN_PREFIX + sid.to_bytes(8, "big")])
+            ]
+            + [(round_, "update", []) for round_ in updates]
+        ]
         report = tally_session(
             sid,
             session,
@@ -305,14 +327,19 @@ class TestWeakness:
                 "hash": FINAL_HASH.hex(),
                 "rounds": (1, 2),
                 "file_rounds": (1, 2),
+                "wallet_problems": [],
+                "elsewhere": [],
             },
             events,
             {victim.address: 10},
             seal + 1,
+            history,
+            True,  # the program is the audited one again
         )
-        assert report["problems"] == []
+        assert len(report["problems"]) == 2
+        assert all("during the session" in text for text in report["problems"])
 
-    def test_weakness_V3_amounts_change_in_the_group_that_seals_them(self, d):
+    def test_refused_V3_amounts_change_in_the_group_that_seals_them(self, d):
         yes, no = d.seat(10), d.seat(10)
         sid, start, end, seal = d.session()
         _advance_to(d.algod, d.admin, start)
@@ -333,32 +360,76 @@ class TestWeakness:
         )
         _method(d, atc, "seal_final", [sid, FINAL_HASH], [sbox])
         _method(d, atc, "finalize", [sid], [sbox])
-        atc.execute(d.algod, 4)
-        session = session_values(d.algod, d.app_id, sid)
-        assert session["winner"] == 1, "the reviewed amounts made option 0 win"
-        with pytest.raises(AlgodHTTPError):
-            set_final(d.algod, d.app_id, d.parameters, sid, reviewed)
+        with pytest.raises(AlgodHTTPError, match=UNDER_REVIEW):
+            atc.execute(d.algod, 4)
+        seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
+        finalize(d.algod, d.app_id, d.parameters, sid)
+        assert session_values(d.algod, d.app_id, sid)["winner"] == 0
 
-    @pytest.mark.parametrize(
-        "votes,wedged", [(U64 // MICRO, False), (U64 // MICRO + 1, True), (U64, True)]
-    )
-    def test_weakness_V5_oversize_votes_wedge_the_session(self, d, votes, wedged):
+    def test_refused_V3_a_late_write_waits_the_whole_review(self, d):
+        seat = d.seat(10)
+        sid, start, _, seal = d.session()
+        _advance_to(d.algod, d.admin, start)
+        d.vote(seat, sid, 0)
+        _advance_to(d.algod, d.admin, seal)
+        set_final(d.algod, d.app_id, d.parameters, sid, {seat.address: 1})
+        written = session_values(d.algod, d.app_id, sid)["written_round"]
+        # simulated in the round after the latest one, so up to written + 1
+        atc = _method(
+            d,
+            AtomicTransactionComposer(),
+            "seal_final",
+            [sid, FINAL_HASH],
+            [session_box_name(sid)],
+        )
+        refused = 0
+        while d.algod.status()["last-round"] + 1 < written + MIN_REVIEW:
+            result = atc.clone().simulate(d.algod)
+            assert re.search(UNDER_REVIEW, result.failure_message)
+            refused += 1
+            _advance_to(d.algod, d.admin, d.algod.status()["last-round"] + 2)
+        assert refused >= 1
+        seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
+        with pytest.raises(AlgodHTTPError, match="sealed"):
+            set_final(d.algod, d.app_id, d.parameters, sid, {seat.address: 2})
+
+    @pytest.mark.parametrize("votes", [U64 // MICRO, U64 // MICRO + 1, U64])
+    def test_refused_V5_oversize_votes_do_not_wedge_the_session(self, d, votes):
         seat = d.seat(1)
         _set_votes(d, seat, votes)
         sid, start, _, seal = d.session()
         _advance_to(d.algod, d.admin, start)
         d.vote(seat, sid, 0)
         _advance_to(d.algod, d.admin, seal)
-        if not wedged:
-            set_final(d.algod, d.app_id, d.parameters, sid, {seat.address: 1})
-            seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
-            return
-        for amount in (0, 1, U64):
-            with pytest.raises(AlgodHTTPError, match="overflow"):
-                set_final(d.algod, d.app_id, d.parameters, sid, {seat.address: amount})
-        with pytest.raises(AlgodHTTPError, match="Every voter needs"):
-            seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
+        for amount in (0, U64, 1):
+            set_final(d.algod, d.app_id, d.parameters, sid, {seat.address: amount})
+            weight = session_values(d.algod, d.app_id, sid)["totals"][0]
+            assert weight == min(amount, votes * MICRO)
+        _advance_past_review(d, sid)
+        seal_final(d.algod, d.app_id, d.parameters, sid, FINAL_HASH)
 
+    def test_refused_V6_a_momentary_vote_or_review(self, d):
+        now = d.algod.status()["last-round"]
+        for rounds, message in (
+            ((now + 4, now + 5, now + 9), "Voting is too short"),
+            ((now + 4, now + 9, now + 10), "Review is too short"),
+        ):
+            with pytest.raises(AlgodHTTPError, match=message):
+                create_session(d.algod, d.app_id, d.parameters, *rounds, PROPOSAL_HASH)
+
+    def test_refused_V7_deleting_the_app(self, d):
+        with pytest.raises(AlgodHTTPError):
+            _send(
+                d.algod,
+                transaction.ApplicationDeleteTxn(
+                    d.admin.address, d.algod.suggested_params(), d.app_id
+                ),
+                d.admin,
+            )
+        assert d.algod.application_info(d.app_id)["id"] == d.app_id
+
+
+class TestWeakness:
     def test_weakness_V4_an_empty_account_turns_voters_away(self, d):
         # a second app funded for one session box and exactly two ballots
         from dapp.helpers import ARTIFACTS, DAPP_NAME, read_json
@@ -370,12 +441,15 @@ class TestWeakness:
             *d.programs,
             read_json(ARTIFACTS / f"{DAPP_NAME}.arc56.json"),
             d.permission_id,
+            0,
+            2,
+            MIN_REVIEW,
         )
         address = get_application_address(d.app_id)
-        _pay(d, d.admin, address, 100_000 + 84_500 + 2 * 29_300)
+        _pay(d, d.admin, address, 100_000 + 87_700 + 2 * 29_300)
         seats = [d.seat(5) for _ in range(3)]
         sid, start, *_ = d.session()
-        assert _balance(d)[1] == 184_500
+        assert _balance(d)[1] == 187_700
         _advance_to(d.algod, d.admin, start)
         d.vote(seats[0], sid, 0)
         d.vote(seats[1], sid, 0)
@@ -384,14 +458,6 @@ class TestWeakness:
         _pay(d, seats[2], address, 29_300)  # anybody can repair it
         d.vote(seats[2], sid, 1)
         assert session_values(d.algod, d.app_id, sid)["voters_count"] == 3
-
-    def test_weakness_V6_voting_and_review_can_last_a_moment(self, d):
-        now = d.algod.status()["last-round"]
-        sid = create_session(
-            d.algod, d.app_id, d.parameters, now + 4, now + 5, now + 6, PROPOSAL_HASH
-        )
-        session = session_values(d.algod, d.app_id, sid)
-        assert session["seal_round"] - session["start_round"] == 2
 
     def test_weakness_V6_nothing_forces_the_admin_to_finish(self, d):
         seat = d.seat(5)
@@ -407,23 +473,6 @@ class TestWeakness:
             with pytest.raises(AlgodHTTPError):
                 call(_parameters(seat))
         assert session_values(d.algod, d.app_id, sid)["status"] == 0
-
-    def test_weakness_V7_delete_loses_the_record_and_the_algo(self, d):
-        seat = d.seat(5)
-        sid, start, *_ = d.session()
-        _advance_to(d.algod, d.admin, start)
-        d.vote(seat, sid, 0)
-        before = _balance(d)
-        _send(
-            d.algod,
-            transaction.ApplicationDeleteTxn(
-                d.admin.address, d.algod.suggested_params(), d.app_id
-            ),
-            d.admin,
-        )
-        assert _balance(d) == before  # still there, with no program to move it
-        with pytest.raises(AlgodHTTPError, match="application does not exist"):
-            d.algod.application_info(d.app_id)
 
     def test_weakness_V8_a_seat_losing_its_votes_cannot_change_its_ballot(self, d):
         seat = d.seat(5)

@@ -110,3 +110,14 @@ properties.py::test_why_the_end_round_boundary_matters PASSED [100%]
 killed 44, survived 4
 ```
 
+
+# After the fixes
+
+Run 2026-12-10 against the code for the next app (1,394 bytes, sha256
+`79dcbebd925b3800219e9775ea7612164dfe90ac4320fcfcec92dc09b38f0d3c`), not deployed yet.
+
+- `verify.py`: PASS 20, FAIL 0, OPEN 0, FIXED 9
+- `run-attacks.sh`: 19 passed, 16 of them `refused`; 3 weaknesses left (V4, V6's deadline, V8)
+- `run-properties.sh`: 3 passed
+- `mutate.py`: killed 53, survived 3; unit tests for two of the three limits added after.
+  The third, which option leads in a tie, can't change a result: a tie never passes.

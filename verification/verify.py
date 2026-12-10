@@ -72,13 +72,12 @@ def admin_gated(node):
 
 print("Access control")
 gated = {name for name, node in methods.items() if admin_gated(node)}
-holds("eight entry points", len(methods) == 8, ", ".join(methods))
+holds("seven entry points", len(methods) == 7, ", ".join(methods))
 holds(
-    "exactly five refuse anyone but the admin, before doing anything else",
+    "exactly four refuse anyone but the admin, before doing anything else",
     gated
     == {
         "update_application",
-        "delete_application",
         "create_session",
         "set_final",
         "seal_final",
@@ -90,6 +89,7 @@ holds(
     source.count("self.admin =") == 2 and code.count('"admin"') >= 1,
     "__init__ and create_application",
 )
+holds("V7 the app cannot be deleted", "delete_application" not in source)
 holds("there is no way to change the admin", "set_admin" not in source)
 holds(
     "a method with arguments runs only as NoOp",
@@ -131,7 +131,7 @@ if shutil.which("puyapy"):
     )
     holds(
         "and the hash the report names",
-        digest == "01be2c5a26ecf067e69291688b588851b00a039c2ceba78f2d3a93904c976031",
+        digest == "79dcbebd925b3800219e9775ea7612164dfe90ac4320fcfcec92dc09b38f0d3c",
     )
 else:
     line("SKIP", "a fresh compile equals the ARC-56 file", "puyapy not installed")
@@ -150,7 +150,7 @@ if importlib.util.find_spec("algosdk"):
         "Totals": 64,
     }
     for struct, layout, total in (
-        ("Session", configuration.SESSION_LAYOUT, 196),
+        ("Session", configuration.SESSION_LAYOUT, 204),
         ("Ballot", configuration.BALLOT_LAYOUT, 26),
     ):
         fields = tuple(
@@ -186,6 +186,7 @@ if importlib.util.find_spec("algosdk"):
         "voters_count": 1,
         "weighed_count": 1,
         "totals": [5_000_000, 0],
+        "written_round": 25,
     }
     ballot = {
         "option": 0,
@@ -202,6 +203,14 @@ if importlib.util.find_spec("algosdk"):
         "round": 12,
         "txid": "T",
     }
+    created = {
+        "round": 5,
+        "txid": "C",
+        "on_completion": "noop",
+        "args": [],
+        "logs": [tally.RETURN_PREFIX + (1).to_bytes(8, "big")],
+    }
+    history = [created]
     # the seat is said to hold 5 ASASTATS; nothing compares that with the chain
     report = tally.tally_session(
         1,
@@ -212,22 +221,35 @@ if importlib.util.find_spec("algosdk"):
             "hash": "ab" * 32,
             "rounds": (1, 2),
             "file_rounds": (1, 2),
+            "wallet_problems": [],
+            "elsewhere": ["SEAT"],
         },
         [event],
         {"SEAT": 5},
         40,
+        history,
+        True,
     )
     still_open(
         "V2 the tally agrees without saying the amounts are unchecked",
         not report["problems"] and not any("hold" in note for note in report["notes"]),
     )
-    tally_source = (ROOT / "dapp/tally.py").read_text()
-    still_open(
-        "V2 the tally never looks at the program or its updates",
-        not re.search(r"approval|byteCode|on-completion", tally_source),
-    )
+    for name, calls, same in (
+        (
+            "an update",
+            [created, {**created, "round": 6, "on_completion": "update"}],
+            True,
+        ),
+        ("another program", history, False),
+    ):
+        found = tally.tally_session(
+            1, base, {"SEAT": ballot}, None, [event], {"SEAT": 5}, 40, calls, same
+        )["problems"]
+        still_open(
+            f"V2 the tally misses {name}", not any("program" in x for x in found)
+        )
     without = tally.tally_session(
-        1, base, {"SEAT": ballot}, None, [event], {"SEAT": 5}, 40
+        1, base, {"SEAT": ballot}, None, [event], {"SEAT": 5}, 40, history, True
     )
     still_open(
         "V2 a sealed session tallied without its final file is no problem",
@@ -235,6 +257,9 @@ if importlib.util.find_spec("algosdk"):
     )
 
     class Broken:
+        def health(self):
+            raise error.IndexerHTTPError("rate limited", 429)
+
         def block_info(self, block):
             raise error.IndexerHTTPError("rate limited", 429)
 
@@ -270,7 +295,9 @@ still_open(
     "V10 the deploy has the node compile the program", "compile_program(" in deploy
 )
 build = (ROOT / ".github/workflows/build.yml").read_text()
-still_open("V10 CI compares the approval TEAL only", "arc56.json dapp/" not in build)
+still_open(
+    "V10 CI compares the approval TEAL only", "VotingDApp.arc56.json" not in build
+)
 readme = (ROOT / "README.md").read_text()
 still_open("V10 the README says nothing is deployed", "Nothing is deployed" in readme)
 
