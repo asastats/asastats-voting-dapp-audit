@@ -1,0 +1,17 @@
+# V7: Deleting the app destroys the record and strands its ALGO
+
+**Low** · open · `dapp/contract.py` · attack:
+`test_weakness_V7_delete_loses_the_record_and_the_algo`
+
+## What
+`delete_application` checks only that the sender is the admin. Past sessions and
+ballots become unreachable, and the application's ALGO (5 on mainnet) stays in an
+account with no program to move it. One mistaken call is enough.
+
+`update_application` is as open. It's the stronger power ([V2](V2-tally-agrees.md)),
+but a useful one while the dApp is young.
+
+## Fix
+In the real app, leave `delete_application` out. For updates, decide and tell the
+DAO which of these it's getting: a multisig admin, updates refused while a session is
+running, or no updates at all. The last is the strongest; a bug then needs a new app.
