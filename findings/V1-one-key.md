@@ -1,6 +1,11 @@
 # V1: One key is the admin and the Permission dApp's routine writer
 
-**High** · open · deployment, not code · check: `verify-chain.py`
+**High** · fixed on mainnet · deployment, not code · check: `verify-chain.py`
+
+> **Status 2026-12-24: fixed on mainnet.** The new app `3822542875` was created by a new account, `6JJ6E4DW…`, with its
+> own key ([verify-chain.py](../verification/verify-chain.py)), and the deploy script refuses the Permission
+> dApp creator's key on mainnet. It is one key, not a multisig. Testnet still shares one
+> key; nothing depends on it.
 
 ## What
 The project decided that the Voting dApp's admin key stays off the server. But on

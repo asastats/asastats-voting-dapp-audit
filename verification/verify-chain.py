@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """What is deployed, read from public nodes. Reads only, needs algosdk.
 
-python3 verify-chain.py     # VOTING_APP=<id> to point at a newer mainnet app
+python3 verify-chain.py
 """
 
 import base64
 import hashlib
 import json
-import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -16,9 +16,11 @@ from concurrent.futures import ThreadPoolExecutor
 from algosdk.encoding import encode_address
 from algosdk.logic import get_application_address
 
-PROGRAM = "01be2c5a26ecf067e69291688b588851b00a039c2ceba78f2d3a93904c976031"
+PROGRAM = "79dcbebd925b3800219e9775ea7612164dfe90ac4320fcfcec92dc09b38f0d3c"
+# the program first audited, in the app of mainnet session 1
+FIRST_PROGRAM = "01be2c5a26ecf067e69291688b588851b00a039c2ceba78f2d3a93904c976031"
 BALLOT_MBR = 2_500 + 400 * (41 + 26)
-SESSION_MBR = 2_500 + 400 * (9 + 196)
+SESSION_MBR = 2_500 + 400 * (9 + 204)
 counts = {"PASS": 0, "FAIL": 0, "OPEN": 0, "FIXED": 0}
 
 
@@ -31,8 +33,14 @@ def get(host, path):
     request = urllib.request.Request(
         f"https://{host}.4160.nodely.dev{path}", headers={"User-Agent": "audit"}
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
+    for wait in (2, 5, 15, None):  # public nodes time out and rate-limit now and then
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        except OSError:
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def state(params):
@@ -60,9 +68,24 @@ def calls(network, app_id):
             return rows
 
 
+def never_updated(network, voting):
+    history = calls(network, voting)
+    changed = [
+        row["id"]
+        for row in history
+        if row.get("application-transaction", {}).get("on-completion")
+        in ("update", "delete")
+    ]
+    line(
+        "PASS" if not changed else "FAIL",
+        "it was never updated",
+        f"{len(history)} txns",
+    )
+
+
 for network, voting, permission in (
-    ("mainnet", int(os.environ.get("VOTING_APP", 3807180709)), 3647489997),
-    ("testnet", 777468304, 750094865),
+    ("mainnet", 3822542875, 3647489997),
+    ("testnet", 781319850, 750094865),
 ):
     api = f"{network}-api"
     print(f"{network}: Voting dApp {voting}, Permission dApp {permission}")
@@ -78,18 +101,7 @@ for network, voting, permission in (
     ok = values["permission_app_id"] == permission
     line("PASS" if ok else "FAIL", "it reads the expected Permission dApp")
 
-    history = calls(network, voting)
-    changed = [
-        row["id"]
-        for row in history
-        if row.get("application-transaction", {}).get("on-completion")
-        in ("update", "delete")
-    ]
-    line(
-        "PASS" if not changed else "FAIL",
-        "it was never updated",
-        f"{len(history)} txns",
-    )
+    never_updated(network, voting)
 
     auth = {
         address: get(api, f"/v2/accounts/{address}?exclude=all").get("auth-addr")
@@ -107,7 +119,7 @@ for network, voting, permission in (
         if row["sender"] == owner
         and row.get("application-transaction", {}).get("on-completion") == "noop"
     ]
-    print(f"        that account made {len(writes)} calls to the Permission dApp")
+    print(f"        the Permission dApp's creator made {len(writes)} calls to it")
 
     account = get(api, f"/v2/accounts/{get_application_address(voting)}?exclude=all")
     spare = account["amount"] - account["min-balance"]
@@ -124,14 +136,11 @@ for network, voting, permission in (
         held = list(executor.map(votes, boxes))
     seats = sum(1 for amount in held if amount)
     after = spare - seats * BALLOT_MBR - SESSION_MBR
-    print(
-        f"        {seats} seats with votes; spare {spare} µALGO pays for "
-        f"{spare // BALLOT_MBR} ballots; after a full session and the next session's "
-        f"box, {max(0, after) // BALLOT_MBR} ballots"
-    )
+    print(f"        {seats} seats with votes; spare {spare} µALGO")
     line(
-        "OPEN" if after < seats * BALLOT_MBR else "FIXED",
-        "V4 the balance doesn't cover this session and the next with every seat voting",
+        "OPEN" if after < 0 else "FIXED",
+        "V4 the balance doesn't pay for a new session with every seat voting",
+        f"left after it {after} µALGO",
     )
     line(
         "PASS" if max(held) <= (2**64 - 1) // 10**6 else "FAIL",
@@ -139,8 +148,19 @@ for network, voting, permission in (
         f"largest {max(held)}, sum {sum(held)}",
     )
     print(
-        f"        creator = admin: {params['creator'] == admin}, sessions {values['session_count']}"
+        f"        creator = admin: {params['creator'] == admin}, session_count {values['session_count']}, "
+        f"shortest voting {values.get('min_voting')}, review {values.get('min_review')}"
     )
+
+print("mainnet: Voting dApp 3807180709, of session 1 (earlier app)")
+params = get("mainnet-api", "/v2/applications/3807180709")["params"]
+digest = hashlib.sha256(base64.b64decode(params["approval-program"])).hexdigest()
+line(
+    "PASS" if digest == FIRST_PROGRAM else "FAIL",
+    "it still has the program first audited",
+    digest[:16],
+)
+never_updated("mainnet", 3807180709)
 
 print(", ".join(f"{name} {count}" for name, count in counts.items()))
 sys.exit(1 if counts["FAIL"] else 0)

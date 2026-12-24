@@ -1,7 +1,10 @@
 # V3: The review period does not bind what is sealed
 
-**Medium** · open · `dapp/contract.py` `set_final`, `seal_final` · attack:
+**Medium** · fixed · `dapp/contract.py` `set_final`, `seal_final` · attack:
 `test_weakness_V3_amounts_change_in_the_group_that_seals_them`
+
+> **Status 2026-12-24: fixed.** `set_final` stores its round, and `seal_final` waits the shortest review after it:
+> 30,000 rounds on mainnet, about a day. Attacks now: `test_refused_V3_*`.
 
 ## What
 After voting, the amounts are published and governors have two days to object. The

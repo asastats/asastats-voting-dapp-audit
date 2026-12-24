@@ -1,7 +1,9 @@
 # V11: The boundary that keeps totals correct has no unit test
 
-**Info** · open · `dapp/contract.py` `set_final` · checks: `mutate.py`,
+**Info** · fixed · `dapp/contract.py` `set_final` · checks: `mutate.py`,
 `test_why_the_end_round_boundary_matters`
+
+> **Status 2026-12-24: fixed.** A unit test covers the boundary, and two of the three harmless limits have tests too.
 
 `set_final` requires `round > end_round`. If that became `>=`, a vote could arrive
 after the seat had been weighed. `vote` clears the ballot without touching the

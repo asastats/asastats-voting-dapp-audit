@@ -1,6 +1,8 @@
 # V10: Four small things in the scripts and docs
 
-**Info** · open · checks: `verify.py`
+**Info** · fixed · checks: `verify.py`
+
+> **Status 2026-12-24: fixed.** All four.
 
 - **Reading needs the admin's key.** `show` and `period` only read, but load the
   admin's mnemonic. Fix: ask for it only in the commands that sign.

@@ -1,7 +1,10 @@
 # V5: One oversized `votes` value stops a session for good
 
-**Low** · open · `dapp/contract.py` `set_final` · attack:
+**Low** · fixed · `dapp/contract.py` `set_final` · attack:
 `test_weakness_V5_oversize_votes_wedge_the_session`
+
+> **Status 2026-12-24: fixed.** The contract divides before it compares. Attack now:
+> `test_refused_V5_oversize_votes_do_not_wedge_the_session`.
 
 ## What
 `set_final` computes `max_votes × 1,000,000` in 64 bits. From 18,446,744,073,710

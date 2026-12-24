@@ -1,7 +1,12 @@
 # V2: The tally agrees about things it did not check
 
-**Medium** · open · `dapp/tally.py` · checks: `verify.py`,
+**Medium** · fixed · `dapp/tally.py` · checks: `verify.py`,
 `test_weakness_V2_a_program_update_is_invisible_to_the_tally`
+
+> **Status 2026-12-24: fixed.** The tally reports another program, an update and a missing final file as problems.
+> It compares wallets with the indexer and says how many amounts it could not check. A late
+> write is a problem in the first app and a note in the new one, whose contract restarts the
+> review ([V3](V3-review-not-binding.md)). Attack now: `test_refused_V2_the_tally_reports_a_program_update`.
 
 ## What
 `python -m dapp.tally` is the check a governor can run without trusting the admin. It

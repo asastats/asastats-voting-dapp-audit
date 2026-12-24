@@ -2,6 +2,8 @@
 
 **Info** · a recorded design choice (D5) · attack: `test_weakness_V8_*`
 
+> **Status 2026-12-24: accepted.** It is a recorded design choice; nothing changed.
+
 `votes` is read when a seat votes. If the Permission dApp changes it during a session:
 
 - a seat that has already voted keeps the old value, unless it votes again;

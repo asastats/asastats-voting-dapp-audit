@@ -1,6 +1,10 @@
 # V4: When the application runs out of ALGO, late voters are turned away
 
-**Low** · open · attack: `test_weakness_V4_an_empty_account_turns_voters_away`
+**Low** · fixed · attack: `test_weakness_V4_an_empty_account_turns_voters_away`
+
+> **Status 2026-12-24: fixed.** `sessions create` refuses while the application can't pay for every seat's ballot, and
+> says how much to send. The contract itself is unchanged, so the attack still works on an
+> application that was never funded.
 
 ## What
 The application's account pays for each ballot box, 0.0293 ALGO, and 0.0845 for each

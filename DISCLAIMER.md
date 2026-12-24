@@ -2,7 +2,8 @@
 
 **This audit was produced by an AI system**: a large language model read the code,
 wrote the attacks, ran them and wrote these documents. **No human with Algorand
-smart-contract experience has reviewed it.**
+smart-contract experience has reviewed it.** The check of the fixes on 2026-12-24 was
+made the same way.
 
 The contract was also written with the help of an AI system. A second model of the
 same kind can share the first one's blind spots, so this is weaker evidence than an

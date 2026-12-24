@@ -1,6 +1,8 @@
 # V9: An indexer error reads as "voting hasn't ended"
 
-**Low** · open · `dapp/network.py:432` `holdings_rounds` · check: `verify.py`
+**Low** · fixed · `dapp/network.py:432` `holdings_rounds` · check: `verify.py`
+
+> **Status 2026-12-24: fixed.** The scripts ask the indexer for its latest round and let errors through.
 
 `holdings_rounds` treats **every** indexer error as "this round isn't confirmed yet". A
 rate limit (429) or a wrong address therefore tells the admin "Voting hasn't ended

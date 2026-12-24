@@ -6,6 +6,8 @@
    node. A suspicion that could not be demonstrated was dropped.
 4. Stated the counting rule as properties and let `hypothesis` pick the inputs.
 5. Broke the contract 48 ways to see whether the project's tests notice.
+6. After the fixes: ran all of it again on the new program, with the attacks and breaks
+   that belong to it, and compared the new app on chain with the compiled source.
 
 **Scope.** In: `frontend/website/votingdapp`, its deployed apps, and the one
 Permission dApp method it calls. Out: see [REPORT.md §6](REPORT.md#6-not-verified).

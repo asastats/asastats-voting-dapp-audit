@@ -1,7 +1,9 @@
 # V7: Deleting the app destroys the record and strands its ALGO
 
-**Low** · open · `dapp/contract.py` · attack:
+**Low** · fixed · `dapp/contract.py` · attack:
 `test_weakness_V7_delete_loses_the_record_and_the_algo`
+
+> **Status 2026-12-24: fixed.** The contract has no `delete_application` any more. The project decided to keep updates.
 
 ## What
 `delete_application` checks only that the sender is the admin. Past sessions and

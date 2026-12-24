@@ -1,8 +1,9 @@
 # ASA Stats Voting dApp: security audit
 
-**Target** `dapp/contract.py` and the scripts beside it, voting-dapp `aa0a4de`
-**Deployed** mainnet `3807180709` (test app) · testnet `777468304`
-**Date** 2026-12-10
+**Target** `dapp/contract.py` and the scripts beside it, voting-dapp `3b1b951`
+**Deployed** mainnet `3822542875` (test app) · testnet `781319850`
+**Dates** 2026-12-10, first audit, of voting-dapp `3897b78` (called `aa0a4de` in this
+repository's first commits) in app `3807180709` · 2026-12-24, fixes and new app checked
 **Method** AI review, with attacks run on the compiled program. See [DISCLAIMER.md](DISCLAIMER.md)
 
 ## 1. Verdict
@@ -12,35 +13,31 @@ admin's key or the Permission dApp creator's key has no way found here to vote
 twice, vote for another seat, raise a weight, spend the application's ALGO or stop a
 session.
 
-**It isn't ready to carry a binding vote**, because every number that decides one is
-written by the admin, and three safeguards on the admin don't hold as intended:
+**The three weak safeguards on the admin are fixed in the new app:**
 
-1. The admin's key is meant to stay off the server, but the account is the same one
-   that writes the Permission dApp's boxes ([V1](findings/V1-one-key.md)).
-2. The tally governors can run says "Everything agrees" without checking the amounts
-   or whether the program was swapped ([V2](findings/V2-tally-agrees.md)).
-3. The review period doesn't limit what is sealed after it
+1. The admin has a key of its own; it no longer signs the Permission dApp's boxes
+   ([V1](findings/V1-one-key.md)).
+2. The tally checks the program, its updates, late writes and what the wallets held,
+   and names the amounts it could not check ([V2](findings/V2-tally-agrees.md)).
+3. An amount written late starts the shortest review again before the seal
    ([V3](findings/V3-review-not-binding.md)).
 
-Some of this trust was accepted on purpose: giving up the sealed snapshot on
-2026-11-26 also gave up the bound "the admin can only lower a weight". The findings
-aren't about that choice. They are about the checks said to replace it.
+**The admin is still trusted.** It writes the amounts, and an update of the program
+can change anything. Both show on chain and the tally reports an update, but only
+afterwards. Some of this trust was accepted on purpose: giving up the sealed snapshot
+on 2026-11-26 also gave up the bound "the admin can only lower a weight".
 
-**The running mainnet test session is fine to continue.** It isn't binding, and the
-application account can pay for 164 ballots against 139 seats.
+### Before a binding vote
 
-### Before the real DAO app
-
-| | do | fixes | change to the contract? |
-|---|---|---|---|
-| 1 | Create it from a **new** account whose key was never on a server, best a multisig | V1 | no |
-| 2 | Make the tally check the program, its updates and the last write; say what it can't check | V2, V3 | no |
-| 3 | Refuse a seal until some rounds after the last `set_final` | V3 | yes, small |
-| 4 | Remove the overflow in `set_final` | V5 | yes, one line |
-| 5 | Decide on `delete`, on updates and on minimum voting and review lengths | V6, V7 | yes, small |
-
-Row 1 matters most and costs nothing, but only at creation: the contract has no way
-to change its admin.
+| | do | state |
+|---|---|---|
+| 1 | An admin account whose key was never on a server, best a multisig | separate account; one key, not a multisig |
+| 2 | A tally that checks the program, its updates and the last write | done |
+| 3 | A seal that waits some rounds after the last `set_final` | done, 30,000 rounds |
+| 4 | No overflow in `set_final` | done |
+| 5 | No `delete`; minimum voting and review lengths | done; 150,000 and 30,000 rounds |
+| 6 | Updates and a deadline for the admin | decided: updates stay, no deadline. The DAO should know both |
+| 7 | A review by a person who knows Algorand, and one of the engine that measures holdings | **open** |
 
 ## 2. What it is
 
@@ -56,17 +53,21 @@ A ballot's weight is `min(votes × 10⁶, lowest ASASTATS held while voting)`. T
 contract reads `votes` from the Permission dApp when the seat votes. It can't see
 the second number: the engine measures it and the admin writes it.
 
+The new app's session numbers start after the earlier app's, and its shortest voting
+and review are fixed at creation: no method changes them.
+
 ## 3. Who can do what
 
 | method | who | guards |
 |---|---|---|
 | `create_application` | anyone, at creation | becomes the admin |
-| `create_session` | admin | future start; ordered rounds; 2–8 options; threshold ½ to 1 |
+| `create_session` | admin | future start; ordered rounds; shortest voting and review; 2–8 options; threshold ½ to 1 |
 | `vote` | seat with votes | session open, inside its rounds, known option |
 | `set_final` | admin | after the end, before the seal, voters only |
-| `seal_final` | admin | from the seal round, every voter weighed |
+| `seal_final` | admin | from the seal round and the shortest review after the last write, every voter weighed |
 | `finalize` | anyone | sealed, once |
-| update, delete | admin | none other |
+| update | admin | none other |
+| delete | nobody | the method is gone |
 
 Derived from the syntax tree by [verify.py](verification/verify.py).
 
@@ -75,24 +76,24 @@ Derived from the syntax tree by [verify.py](verification/verify.py).
 | key | result of a vote | stop a vote | money |
 |---|---|---|---|
 | a governor's | that seat's vote | no | no |
-| Permission dApp creator's | give or take seats' votes; a weight still can't pass the ASASTATS the admin writes | yes, see [V5](findings/V5-votes-overflow.md) | no |
+| Permission dApp creator's | give or take seats' votes; a weight still can't pass the ASASTATS the admin writes | a seat without votes can't vote; a session can't be blocked any more ([V5](findings/V5-votes-overflow.md)) | no |
 | Voting dApp admin's | anything | yes | the application account's ALGO, through an update |
 
 ## 4. Findings
 
-| id | severity | title |
-|---|---|---|
-| [V1](findings/V1-one-key.md) | **High** | One key is the admin and the Permission dApp's routine writer |
-| [V2](findings/V2-tally-agrees.md) | **Medium** | The tally agrees about things it did not check |
-| [V3](findings/V3-review-not-binding.md) | **Medium** | The review period does not bind what is sealed |
-| [V4](findings/V4-ballot-funding.md) | Low | When the application runs out of ALGO, late voters are turned away |
-| [V5](findings/V5-votes-overflow.md) | Low | One oversized `votes` value stops a session for good |
-| [V6](findings/V6-no-time-limits.md) | Low | Nothing sets a shortest vote or review, or makes the admin finish |
-| [V7](findings/V7-delete.md) | Low | Deleting the app destroys the record and strands its ALGO |
-| [V8](findings/V8-votes-change-mid-session.md) | Info | Votes changed during a session apply unevenly |
-| [V9](findings/V9-indexer-errors.md) | Low | An indexer error reads as "voting hasn't ended" |
-| [V10](findings/V10-small-things.md) | Info | Four small things in the scripts and docs |
-| [V11](findings/V11-untested-boundary.md) | Info | The boundary that keeps totals correct has no unit test |
+| id | severity | title | status |
+|---|---|---|---|
+| [V1](findings/V1-one-key.md) | **High** | One key is the admin and the Permission dApp's routine writer | fixed on mainnet |
+| [V2](findings/V2-tally-agrees.md) | **Medium** | The tally agrees about things it did not check | fixed |
+| [V3](findings/V3-review-not-binding.md) | **Medium** | The review period does not bind what is sealed | fixed |
+| [V4](findings/V4-ballot-funding.md) | Low | When the application runs out of ALGO, late voters are turned away | fixed: `create` refuses |
+| [V5](findings/V5-votes-overflow.md) | Low | One oversized `votes` value stops a session for good | fixed |
+| [V6](findings/V6-no-time-limits.md) | Low | Nothing sets a shortest vote or review, or makes the admin finish | fixed, except the deadline |
+| [V7](findings/V7-delete.md) | Low | Deleting the app destroys the record and strands its ALGO | fixed |
+| [V8](findings/V8-votes-change-mid-session.md) | Info | Votes changed during a session apply unevenly | accepted |
+| [V9](findings/V9-indexer-errors.md) | Low | An indexer error reads as "voting hasn't ended" | fixed |
+| [V10](findings/V10-small-things.md) | Info | Four small things in the scripts and docs | fixed |
+| [V11](findings/V11-untested-boundary.md) | Info | The boundary that keeps totals correct has no unit test | fixed |
 
 High means it defeats a safeguard the DAO would rely on. Medium means a safeguard is
 weaker than stated. Low needs a privileged key, or is an availability problem
@@ -103,7 +104,7 @@ someone can repair. Severities assume a **binding** vote.
 Each was attacked or proven, not read:
 
 - **The deployed program is the audited one** on both networks, and neither app was
-  ever updated. [verify-chain.py](verification/verify-chain.py)
+  ever updated. The app of session 1 wasn't either. [verify-chain.py](verification/verify-chain.py)
 - **Totals are exact** after any generated order of votes, changed votes, writes,
   corrections and repeated seats.
   [properties.py](verification/properties.py)
@@ -115,19 +116,21 @@ Each was attacked or proven, not read:
   who underpays is refused.
 - **Sessions don't touch each other.**
 - **Every call fits its opcode budget.** `finalize` with eight options uses 391 of 700.
-- **The project's unit tests are good.** 44 of 48 deliberate breaks were caught; of
-  the four that weren't, only [V11](findings/V11-untested-boundary.md) could matter.
+- **The project's unit tests are good.** 55 of 56 deliberate breaks are caught. The one
+  that isn't, the order of tied options, can't change a result: a tie never passes.
+- **A fixed attack is refused.** Each attack that worked on the first app was run
+  again on the new program.
 
-The project's own suite passes: 163 unit tests, and 6 of 7 localnet tests (the
+The project's own suite passes: 225 unit tests, and 6 of 7 localnet tests (the
 seventh needs an indexer the private node doesn't have). [Tealer](tools/tealer.md)
-reports nothing that isn't a false positive or the intended admin update and delete.
+reports nothing that isn't a false positive or the intended admin update.
 
 ## 6. Not verified
 
 - **The amounts.** Whether the engine measures ASASTATS correctly decides every
   vote, and it's a different codebase. This is the biggest gap.
-- **Which machine holds the admin's key.** V1 rests on the project's own notes plus
-  what the chain shows; no server was inspected.
+- **Which machine holds the admin's key.** The chain shows that the keys differ. That
+  the new one never was on a server is the project's word; none was inspected.
 - **The website**: the vote panel, the WalletConnect signing, the totals it shows.
 - **The Permission dApp** beyond `votes_of`, and whether its votes are right.
 - **A Permission dApp swapped for a hostile program.** The AVM forbids re-entering
