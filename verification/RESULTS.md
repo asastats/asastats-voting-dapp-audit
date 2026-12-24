@@ -46,7 +46,7 @@ PASS 20, FAIL 0, SKIP 0, OPEN 0, FIXED 9
 ## `./verify-chain.py`
 
 Testnet's `OPEN` is expected: one test account has both roles there.
-Run again after the Permission dApp's update and the creator's rekey of 2026-12-24.
+Run again after the Permission dApp's two updates and the creator's rekey of 2026-12-24.
 
 ```
 mainnet: Voting dApp 3822542875, Permission dApp 3647489997
@@ -54,9 +54,9 @@ mainnet: Voting dApp 3822542875, Permission dApp 3647489997
   PASS  it reads the expected Permission dApp
   PASS  it was never updated  [1 txns]
   FIXED V1 one key is the Voting dApp's admin and the Permission dApp's creator  [6JJ6E4DW… rekeyed: no]
-  PASS  the Permission dApp has the program with the limited writer  [a0d52e9b3b51f3ba]
+  PASS  the Permission dApp has the program with the limited writer  [9e4928c718b9bbb6, checks every text]
   FIXED V1 the key of the routine writer can change votes  [writer ZVR6FD4E…, creator V425B2DA… signs with FAG6RGCQ…]
-        calls to the Permission dApp: 253 by its creator, 0 by the writer
+        calls to the Permission dApp: 257 by its creator, 0 by the writer
         139 seats with votes; spare 4900000 µALGO
   FIXED V4 the balance doesn't pay for a new session with every seat voting  [left after it 739600 µALGO]
   PASS  no seat's votes are large enough to wedge a session (V5)  [largest 7298923, sum 119526323]
@@ -66,9 +66,9 @@ testnet: Voting dApp 781319850, Permission dApp 750094865
   PASS  it reads the expected Permission dApp
   PASS  it was never updated  [10 txns]
   OPEN  V1 one key is the Voting dApp's admin and the Permission dApp's creator  [D7CEQXTD… rekeyed: no]
-  PASS  the Permission dApp has the program with the limited writer  [a0d52e9b3b51f3ba]
+  PASS  the Permission dApp has the program with the limited writer  [9e4928c718b9bbb6, checks every text]
   FIXED V1 the key of the routine writer can change votes  [writer ILGHGDF2…, creator D7CEQXTD… signs with D7CEQXTD…]
-        calls to the Permission dApp: 622 by its creator, 0 by the writer
+        calls to the Permission dApp: 646 by its creator, 0 by the writer
         139 seats with votes; spare 4724400 µALGO
   FIXED V4 the balance doesn't pay for a new session with every seat voting  [left after it 564000 µALGO]
   PASS  no seat's votes are large enough to wedge a session (V5)  [largest 7298923, sum 119526323]

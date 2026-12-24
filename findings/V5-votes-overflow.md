@@ -6,6 +6,9 @@
 > **Status 2026-12-24: fixed.** The contract divides before it compares. Attack now:
 > `test_refused_V5_oversize_votes_do_not_wedge_the_session`. Since the Permission dApp's
 > update the same day, the job that writes the boxes can't change votes either.
+>
+> **Later the same day** the Permission dApp's next program ([`1425dba`](https://github.com/asastats/permission-dapp/commit/1425dba)) made
+> votes this large impossible: they have to be the whole part of the documents' sum, in 64 bits.
 
 ## What
 `set_final` computes `max_votes × 1,000,000` in 64 bits. From 18,446,744,073,710

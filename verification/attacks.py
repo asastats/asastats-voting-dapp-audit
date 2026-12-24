@@ -90,6 +90,20 @@ def _budget(d, atc):
     ).simulate_response["txn-groups"][0]["app-budget-consumed"]
 
 
+def _any_votes(d, votes):
+    """Put a program in the Permission dApp's place that answers `votes` for everybody.
+
+    The real one can't hold such a number any more: votes are their documents' sum.
+    """
+    answer = f"byte 0x{(RETURN_PREFIX + votes.to_bytes(8, 'big')).hex()}\nlog\n"
+    source = f"#pragma version 11\n{answer}pushint 1\n".encode()
+    program = compile_program(d.algod, source)
+    params = d.algod.suggested_params()
+    sender = d.admin.address
+    txn = transaction.ApplicationUpdateTxn(sender, params, d.permission_id, program, program)
+    _send(d.algod, txn, d.admin)
+
+
 @pytest.fixture()
 def d(deployment):  # noqa: F811
     return deployment
@@ -396,7 +410,7 @@ class TestRefused:
     @pytest.mark.parametrize("votes", [U64 // MICRO, U64 // MICRO + 1, U64])
     def test_refused_V5_oversize_votes_do_not_wedge_the_session(self, d, votes):
         seat = d.seat(1)
-        _set_votes(d, seat, votes)
+        _any_votes(d, votes)
         sid, start, _, seal = d.session()
         _advance_to(d.algod, d.admin, start)
         d.vote(seat, sid, 0)

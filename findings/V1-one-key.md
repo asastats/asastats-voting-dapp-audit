@@ -15,6 +15,10 @@
 > `V425B2DA…` was rekeyed to a new key in round 68181434, so the one that signed for both
 > roles no longer signs for either. That it was removed from the server, and that the new
 > one was never there, is the project's word.
+>
+> The Permission dApp's next program ([`1425dba`](https://github.com/asastats/permission-dapp/commit/1425dba)), on mainnet since the same
+> evening, keeps that rule and adds one for the creator: votes have to be what the documents give.
+> It has [an audit of its own](https://github.com/asastats/asastats-permission-dapp-audit).
 
 ## What
 The project decided that the Voting dApp's admin key stays off the server. But on

@@ -4,7 +4,8 @@
 **Deployed** mainnet `3822542875` (test app) · testnet `781319850`
 **Dates** 2026-12-10, first audit, of voting-dapp `3897b78` (called `aa0a4de` in this
 repository's first commits) in app `3807180709` · 2026-12-24, fixes and new app
-checked, then the Permission dApp's new writer (app `3647489997`, permission-dapp `bbc5204`)
+checked, then the Permission dApp's new writer and its next program (app `3647489997`,
+permission-dapp `bbc5204` and `1425dba`)
 **Method** AI review, with attacks run on the compiled program. See [DISCLAIMER.md](DISCLAIMER.md)
 
 ## 1. Verdict
@@ -78,7 +79,7 @@ Derived from the syntax tree by [verify.py](verification/verify.py).
 | key | result of a vote | stop a vote | money |
 |---|---|---|---|
 | a governor's | that seat's vote | no | no |
-| Permission dApp creator's | give or take seats' votes; a weight still can't pass the ASASTATS the admin writes | a seat without votes can't vote; a session can't be blocked any more ([V5](findings/V5-votes-overflow.md)) | no |
+| Permission dApp creator's | give or take seats' votes, with documents that explain them, or by an update; a weight still can't pass the ASASTATS the admin writes | a seat without votes can't vote; a session can't be blocked any more ([V5](findings/V5-votes-overflow.md)) | no |
 | Permission dApp writer's, the one on a server | none: it can't change votes. It can change the website's permission and subscription values | no | the Permission dApp's spare ALGO can be locked in new boxes without votes, not taken |
 | Voting dApp admin's | anything | yes | the application account's ALGO, through an update |
 
@@ -136,11 +137,10 @@ reports nothing that isn't a false positive or the intended admin update.
   the writer's keys differ. That only the writer's is on a server is the project's word;
   none was inspected.
 - **The website**: the vote panel, the WalletConnect signing, the totals it shows.
-- **The Permission dApp** beyond `votes_of` and its writer, and whether its votes are
-  right. The writer's limits were written and tested by the same AI system that wrote this
-  report. The tests are in that repository (`TestContractWriter`); here
-  [verify-chain.py](verification/verify-chain.py) only checks that the deployed program is
-  the tested one.
+- **The Permission dApp** beyond `votes_of` and its writer, and whether its votes are right,
+  isn't part of this report. It has [an audit of its own](https://github.com/asastats/asastats-permission-dapp-audit),
+  by the same AI system. Here [verify-chain.py](verification/verify-chain.py) only checks that the
+  deployed program is one of the two tested there.
 - **A Permission dApp swapped for a hostile program.** The AVM forbids re-entering
   the Voting dApp, but this was reasoned, not tested.
 - **The testnet test and the localnet tally test** of the project weren't run.
