@@ -19,9 +19,13 @@ from algosdk.logic import get_application_address
 PROGRAM = "79dcbebd925b3800219e9775ea7612164dfe90ac4320fcfcec92dc09b38f0d3c"
 # the program first audited, in the app of mainnet session 1
 FIRST_PROGRAM = "01be2c5a26ecf067e69291688b588851b00a039c2ceba78f2d3a93904c976031"
-# the Permission dApp of permission-dapp bbc5204, with zeros for the writer's address
-PERMISSION_PROGRAM = "a0d52e9b3b51f3baa57e10e5b937f9b9371d99292c7d08555494dba2d1e85eca"
-WRITER_AT = bytes.fromhex("260120")  # bytecblock, one constant of 32 bytes
+# the Permission dApp's programs with a limited writer, with zeros for its address
+PERMISSION_PROGRAMS = {
+    "a0d52e9b3b51f3baa57e10e5b937f9b9371d99292c7d08555494dba2d1e85eca": "first",
+    "9e4928c718b9bbb6a9250cb45f45a81226f8e322d2de0b646c3734379fabb256": "checks every text",
+}
+# bytecblock: the writer alone, or after an empty constant
+WRITER_AT = (bytes.fromhex("260120"), bytes.fromhex("26020020"))
 BALLOT_MBR = 2_500 + 400 * (41 + 26)
 SESSION_MBR = 2_500 + 400 * (9 + 204)
 counts = {"PASS": 0, "FAIL": 0, "OPEN": 0, "FIXED": 0}
@@ -59,9 +63,10 @@ def state(params):
 
 def writer_of(program):
     """Return the writer compiled into the Permission dApp and the hash without it."""
-    start = program.find(WRITER_AT) + len(WRITER_AT)
-    if start < len(WRITER_AT):
+    found = [mark for mark in WRITER_AT if mark in program]
+    if not found:
         return None, hashlib.sha256(program).hexdigest()
+    start = program.find(found[0]) + len(found[0])
     rest = program[:start] + bytes(32) + program[start + 32 :]
     writer = encode_address(program[start : start + 32])
     return writer, hashlib.sha256(rest).hexdigest()
@@ -130,11 +135,11 @@ for network, voting, permission in (
         "V1 one key is the Voting dApp's admin and the Permission dApp's creator",
         f"{admin[:8]}… rekeyed: {auth[admin] or 'no'}",
     )
-    ok = permission_digest == PERMISSION_PROGRAM
+    ok = permission_digest in PERMISSION_PROGRAMS
     line(
         "PASS" if ok else "FAIL",
         "the Permission dApp has the program with the limited writer",
-        permission_digest[:16],
+        f"{permission_digest[:16]}, {PERMISSION_PROGRAMS.get(permission_digest)}",
     )
     signers = [auth.get(who) or who for who in (writer, owner, admin)]
     apart = ok and signers[0] not in signers[1:]
