@@ -92,7 +92,7 @@ Derived from the syntax tree by [verify.py](verification/verify.py).
 | [V4](findings/V4-ballot-funding.md) | Low | When the application runs out of ALGO, late voters are turned away | fixed: `create` refuses |
 | [V5](findings/V5-votes-overflow.md) | Low | One oversized `votes` value stops a session for good | fixed |
 | [V6](findings/V6-no-time-limits.md) | Low | Nothing sets a shortest vote or review, or makes the admin finish | fixed, except the deadline |
-| [V7](findings/V7-delete.md) | Low | Deleting the app destroys the record and strands its ALGO | fixed |
+| [V7](findings/V7-delete.md) | Low | Deleting the app ends every session and strands its ALGO | fixed |
 | [V8](findings/V8-votes-change-mid-session.md) | Info | Votes changed during a session apply unevenly | accepted |
 | [V9](findings/V9-indexer-errors.md) | Low | An indexer error reads as "voting hasn't ended" | fixed |
 | [V10](findings/V10-small-things.md) | Info | Four small things in the scripts and docs | fixed |

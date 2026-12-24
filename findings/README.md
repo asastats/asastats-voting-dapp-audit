@@ -13,7 +13,7 @@ became of it. Status on 2026-12-24: **code** means fixed in the project's script
 | [V4](V4-ballot-funding.md) | Low | When the application runs out of ALGO, late voters are turned away | no | code (`create` refuses without the ALGO) |
 | [V5](V5-votes-overflow.md) | Low | One oversized `votes` value stops a session for good | yes | new app |
 | [V6](V6-no-time-limits.md) | Low | Nothing sets a shortest vote or review, or makes the admin finish | yes | new app, except the deadline: accepted |
-| [V7](V7-delete.md) | Low | Deleting the app destroys the record and strands its ALGO | yes | new app |
+| [V7](V7-delete.md) | Low | Deleting the app ends every session and strands its ALGO | yes | new app |
 | [V8](V8-votes-change-mid-session.md) | Info | Votes changed during a session apply unevenly | no | accepted |
 | [V9](V9-indexer-errors.md) | Low | An indexer error reads as "voting hasn't ended" | no | code |
 | [V10](V10-small-things.md) | Info | Four small things in the scripts and docs | no | code |
