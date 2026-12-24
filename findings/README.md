@@ -7,7 +7,7 @@ became of it. Status on 2026-12-24: **code** means fixed in the project's script
 
 | id | severity | title | contract change? | status |
 |---|---|---|---|---|
-| [V1](V1-one-key.md) | **High** | One key is the admin and the Permission dApp's routine writer | no | new app, on mainnet |
+| [V1](V1-one-key.md) | **High** | One key is the admin and the Permission dApp's routine writer | no | new app, on mainnet; Permission dApp updated |
 | [V2](V2-tally-agrees.md) | **Medium** | The tally agrees about things it did not check | no | code |
 | [V3](V3-review-not-binding.md) | **Medium** | The review period does not bind what is sealed | yes | new app |
 | [V4](V4-ballot-funding.md) | Low | When the application runs out of ALGO, late voters are turned away | no | code (`create` refuses without the ALGO) |

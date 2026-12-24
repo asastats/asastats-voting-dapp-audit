@@ -3,7 +3,8 @@
 **Target** `dapp/contract.py` and the scripts beside it, voting-dapp `3b1b951`
 **Deployed** mainnet `3822542875` (test app) · testnet `781319850`
 **Dates** 2026-12-10, first audit, of voting-dapp `3897b78` (called `aa0a4de` in this
-repository's first commits) in app `3807180709` · 2026-12-24, fixes and new app checked
+repository's first commits) in app `3807180709` · 2026-12-24, fixes and new app
+checked, then the Permission dApp's new writer (app `3647489997`, permission-dapp `bbc5204`)
 **Method** AI review, with attacks run on the compiled program. See [DISCLAIMER.md](DISCLAIMER.md)
 
 ## 1. Verdict
@@ -15,7 +16,8 @@ session.
 
 **The three weak safeguards on the admin are fixed in the new app:**
 
-1. The admin has a key of its own; it no longer signs the Permission dApp's boxes
+1. The admin has a key of its own; it no longer signs the Permission dApp's boxes. The
+   service that writes them has a third key, which can't change votes
    ([V1](findings/V1-one-key.md)).
 2. The tally checks the program, its updates, late writes and what the wallets held,
    and names the amounts it could not check ([V2](findings/V2-tally-agrees.md)).
@@ -77,6 +79,7 @@ Derived from the syntax tree by [verify.py](verification/verify.py).
 |---|---|---|---|
 | a governor's | that seat's vote | no | no |
 | Permission dApp creator's | give or take seats' votes; a weight still can't pass the ASASTATS the admin writes | a seat without votes can't vote; a session can't be blocked any more ([V5](findings/V5-votes-overflow.md)) | no |
+| Permission dApp writer's, the one on a server | none: it can't change votes. It can change the website's permission and subscription values | no | the Permission dApp's spare ALGO can be locked in new boxes without votes, not taken |
 | Voting dApp admin's | anything | yes | the application account's ALGO, through an update |
 
 ## 4. Findings
@@ -129,10 +132,15 @@ reports nothing that isn't a false positive or the intended admin update.
 
 - **The amounts.** Whether the engine measures ASASTATS correctly decides every
   vote, and it's a different codebase. This is the biggest gap.
-- **Which machine holds the admin's key.** The chain shows that the keys differ. That
-  the new one never was on a server is the project's word; none was inspected.
+- **Which machine holds which key.** The chain shows that the admin's, the creator's and
+  the writer's keys differ. That only the writer's is on a server is the project's word;
+  none was inspected.
 - **The website**: the vote panel, the WalletConnect signing, the totals it shows.
-- **The Permission dApp** beyond `votes_of`, and whether its votes are right.
+- **The Permission dApp** beyond `votes_of` and its writer, and whether its votes are
+  right. The writer's limits were written and tested by the same AI system that wrote this
+  report. The tests are in that repository (`TestContractWriter`); here
+  [verify-chain.py](verification/verify-chain.py) only checks that the deployed program is
+  the tested one.
 - **A Permission dApp swapped for a hostile program.** The AVM forbids re-entering
   the Voting dApp, but this was reasoned, not tested.
 - **The testnet test and the localnet tally test** of the project weren't run.

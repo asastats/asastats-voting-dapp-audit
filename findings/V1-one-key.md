@@ -6,6 +6,15 @@
 > own key ([verify-chain.py](../verification/verify-chain.py)), and the deploy script refuses the Permission
 > dApp creator's key on mainnet. It is one key, not a multisig. Testnet still shares one
 > key; nothing depends on it.
+>
+> **Later the same day the Permission dApp changed too**, which goes further than the fix
+> below. The service that writes its boxes signs as a new account, the writer,
+> `ZVR6FD4E…`. The program ([`bbc5204`](https://github.com/asastats/permission-dapp/commit/bbc5204)) lets
+> it change a seat's permission, subscription and staking values, and refuses it any change
+> of votes or of the documents they come from. Votes now take the creator's key.
+> `V425B2DA…` was rekeyed to a new key in round 68181434, so the one that signed for both
+> roles no longer signs for either. That it was removed from the server, and that the new
+> one was never there, is the project's word.
 
 ## What
 The project decided that the Voting dApp's admin key stays off the server. But on

@@ -18,7 +18,7 @@ All three are fixed in the app created on 2026-12-24:
 
 | | | | |
 |---|---|---|---|
-| [V1](findings/V1-one-key.md) | **High** | One account was both the Voting dApp's admin and the Permission dApp's routine box writer | separate keys |
+| [V1](findings/V1-one-key.md) | **High** | One account was both the Voting dApp's admin and the Permission dApp's routine box writer | separate keys, and the routine writer can't change votes |
 | [V2](findings/V2-tally-agrees.md) | **Medium** | The independent tally said "Everything agrees" about things it did not check | the tally checks or names them |
 | [V3](findings/V3-review-not-binding.md) | **Medium** | The amounts could change after the review, in the transaction group that seals them | a late write starts the review again |
 

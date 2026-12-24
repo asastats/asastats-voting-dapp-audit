@@ -19,6 +19,9 @@ from algosdk.logic import get_application_address
 PROGRAM = "79dcbebd925b3800219e9775ea7612164dfe90ac4320fcfcec92dc09b38f0d3c"
 # the program first audited, in the app of mainnet session 1
 FIRST_PROGRAM = "01be2c5a26ecf067e69291688b588851b00a039c2ceba78f2d3a93904c976031"
+# the Permission dApp of permission-dapp bbc5204, with zeros for the writer's address
+PERMISSION_PROGRAM = "a0d52e9b3b51f3baa57e10e5b937f9b9371d99292c7d08555494dba2d1e85eca"
+WRITER_AT = bytes.fromhex("260120")  # bytecblock, one constant of 32 bytes
 BALLOT_MBR = 2_500 + 400 * (41 + 26)
 SESSION_MBR = 2_500 + 400 * (9 + 204)
 counts = {"PASS": 0, "FAIL": 0, "OPEN": 0, "FIXED": 0}
@@ -52,6 +55,16 @@ def state(params):
             value["uint"] if value["type"] == 2 else raw
         )
     return values
+
+
+def writer_of(program):
+    """Return the writer compiled into the Permission dApp and the hash without it."""
+    start = program.find(WRITER_AT) + len(WRITER_AT)
+    if start < len(WRITER_AT):
+        return None, hashlib.sha256(program).hexdigest()
+    rest = program[:start] + bytes(32) + program[start + 32 :]
+    writer = encode_address(program[start : start + 32])
+    return writer, hashlib.sha256(rest).hexdigest()
 
 
 def calls(network, app_id):
@@ -90,7 +103,11 @@ for network, voting, permission in (
     api = f"{network}-api"
     print(f"{network}: Voting dApp {voting}, Permission dApp {permission}")
     params = get(api, f"/v2/applications/{voting}")["params"]
-    owner = get(api, f"/v2/applications/{permission}")["params"]["creator"]
+    permission_params = get(api, f"/v2/applications/{permission}")["params"]
+    owner = permission_params["creator"]
+    writer, permission_digest = writer_of(
+        base64.b64decode(permission_params["approval-program"])
+    )
     values = state(params)
     admin = encode_address(values["admin"])
     digest = hashlib.sha256(base64.b64decode(params["approval-program"])).hexdigest()
@@ -105,7 +122,7 @@ for network, voting, permission in (
 
     auth = {
         address: get(api, f"/v2/accounts/{address}?exclude=all").get("auth-addr")
-        for address in {admin, owner}
+        for address in {admin, owner, writer} - {None}
     }
     shared = (auth[admin] or admin) == (auth[owner] or owner)
     line(
@@ -113,13 +130,28 @@ for network, voting, permission in (
         "V1 one key is the Voting dApp's admin and the Permission dApp's creator",
         f"{admin[:8]}… rekeyed: {auth[admin] or 'no'}",
     )
-    writes = [
-        row
+    ok = permission_digest == PERMISSION_PROGRAM
+    line(
+        "PASS" if ok else "FAIL",
+        "the Permission dApp has the program with the limited writer",
+        permission_digest[:16],
+    )
+    signers = [auth.get(who) or who for who in (writer, owner, admin)]
+    apart = ok and signers[0] not in signers[1:]
+    line(
+        "FIXED" if apart else "OPEN",
+        "V1 the key of the routine writer can change votes",
+        f"writer {str(writer)[:8]}…, creator {owner[:8]}… signs with {signers[1][:8]}…",
+    )
+    senders = [
+        row["sender"]
         for row in calls(network, permission)
-        if row["sender"] == owner
-        and row.get("application-transaction", {}).get("on-completion") == "noop"
+        if row.get("application-transaction", {}).get("on-completion") == "noop"
     ]
-    print(f"        the Permission dApp's creator made {len(writes)} calls to it")
+    print(
+        f"        calls to the Permission dApp: {senders.count(owner)} by its creator, "
+        f"{senders.count(writer)} by the writer"
+    )
 
     account = get(api, f"/v2/accounts/{get_application_address(voting)}?exclude=all")
     spare = account["amount"] - account["min-balance"]
